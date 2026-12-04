@@ -1,0 +1,23 @@
+name: Build NimOS ISO
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build ISO in an Arch container
+        run: docker run --rm --privileged -v "$PWD:/work" -w /work archlinux:latest bash -c "pacman -Syu --noconfirm --needed archiso git && bash mkarchiso/build-iso.sh"
+      - name: Publish ISO as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo chown -R "$USER" out
+          mv out/*.iso out/nimos-x86_64.iso
+          (cd out && sha256sum nimos-x86_64.iso | tee SHA256.txt)
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "NimOS (latest build)" --notes "Newest NimOS ISO. Check it with sha256sum against SHA256.txt."
+          gh release upload latest out/nimos-x86_64.iso out/SHA256.txt --clobber
