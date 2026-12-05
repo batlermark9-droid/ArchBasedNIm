@@ -1,14 +1,15 @@
 # NimOS (Arch-based)
+Website: https://batlermark9-droid.github.io/NimOS/
 
 A fast, minimal Linux built on **Arch Linux**: live USB + guided installer + the `nim-*` tools.
 Real `pacman`, the AUR (Google Chrome etc.), NVIDIA's own driver, and a graphical desktop of your choice.
 
-## 1. Build the ISO (no installs needed)
-1. Put these files in a **private GitHub repo** (see the tutorial in chat), branch `main`.
-2. Open the **Actions** tab. **Build NimOS ISO** starts by itself (or press **Run workflow**).
-3. When it turns green, open the run, download the **NimOS-iso** artifact, and unzip it to get `nimos-....iso`.
+## 1. Get the ISO
+Download the latest ISO from [Releases](https://github.com/batlermark9-droid/ArchBasedNIm/releases/latest).
 
-(On an Arch machine you can also run `sudo bash mkarchiso/build-iso.sh`.)
+Every push to `main` rebuilds it automatically (**Actions → Build NimOS ISO**, about 10 minutes), and you can also press **Run workflow** there. The finished ISO replaces the one in the release for the version in `airootfs/usr/local/share/nimos/os-release`. To publish a new version, change `VERSION_ID` there.
+
+(On an Arch machine you can also build it yourself with `sudo bash mkarchiso/build-iso.sh`.)
 
 ## 2. Write it to a USB stick
 - **Rufus:** select the ISO and, when asked, choose **DD Image mode**.
@@ -40,7 +41,7 @@ before telling you to reboot. If it stops, it prints the exact line that failed.
 
 ## Layout
 ```
-.github/workflows/build.yml     builds the ISO in an Arch container
+.github/workflows/main.yml      builds the ISO in an Arch container and publishes it to Releases
 mkarchiso/build-iso.sh          starts from Arch's official "releng" profile and applies NimOS
 mkarchiso/packages.txt          extra packages in the live ISO
 airootfs/                       files copied into the live ISO (installer + tools)

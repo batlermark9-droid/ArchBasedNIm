@@ -5,5 +5,5 @@ ID_LIKE=arch
 BUILD_ID=rolling
 VERSION_ID="1.0.0"
 ANSI_COLOR="38;2;23;147;209"
-HOME_URL="https://github.com/yourusername/nimos"
+HOME_URL="https://batlermark9-droid.github.io/NimOS/"
 LOGO=nimos

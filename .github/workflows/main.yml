@@ -1,18 +1,58 @@
 name: Build NimOS ISO
+
+# Runs when you push to main, or when you press "Run workflow" in the Actions tab.
+# Each successful build is published to the GitHub Release for the current version
+# (VERSION_ID in airootfs/usr/local/share/nimos/os-release), replacing the ISO there.
 on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths-ignore:
+      - 'README.md'
+      - 'docs/**'
+
+permissions:
+  contents: write   # needed to create the release and upload the ISO
+
+concurrency:
+  group: build-iso
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+
       - name: Build ISO in an Arch container
         run: docker run --rm --privileged -v "$PWD:/work" -w /work archlinux:latest bash -c "pacman -Syu --noconfirm --needed archiso git && bash mkarchiso/build-iso.sh"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: NimOS-iso
-          path: out/*.iso
-          compression-level: 0
-          retention-days: 7
+
+      - name: Name the ISO after the version
+        id: iso
+        run: |
+          sudo chown -R "$USER" out
+          version="$(sed -n 's/^VERSION_ID="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' airootfs/usr/local/share/nimos/os-release)"
+          iso="nimos-${version}-x86_64.iso"
+          mv "$(ls out/*.iso | head -n1)" "out/$iso"
+          (cd out && sha256sum "$iso" > "$iso.sha256")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "iso=$iso" >> "$GITHUB_OUTPUT"
+          ls -lh out
+
+      - name: Publish to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.iso.outputs.version }}
+          ISO: ${{ steps.iso.outputs.iso }}
+        run: |
+          notes="NimOS ${TAG#v} (Arch-based), built $(date -u '+%Y-%m-%d %H:%M UTC') from commit ${GITHUB_SHA::7}.
+
+          **Install:** write the ISO to a USB stick with Balena Etcher, or Rufus in **DD Image mode**, then boot from it and run \`nmtui\` followed by \`nim-install\`.
+          Check the download with \`sha256sum -c $ISO.sha256\`."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes "$notes" --latest
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "NimOS ${TAG#v}" --notes "$notes" --latest
+          fi
+          gh release upload "$TAG" "out/$ISO" "out/$ISO.sha256" --clobber
